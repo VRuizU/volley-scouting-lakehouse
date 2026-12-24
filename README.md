@@ -87,5 +87,15 @@ site refuses one. Check each website's terms before collecting from it.
 ## Next
 
 1. Polish league collector, reading the PDF match reports
-2. Genie Agent, checked against questions with known answers
-3. Win probability model, compared with simple baselines
+2. Japanese SV.League collector, reading the HTML match reports
+   ([example match](https://www.svleague.jp/en/match/detail/38053/),
+   [its report](https://www.svleague.jp/en/match/form/?id=38053&sheet=b))
+   - Before collecting: check the site's terms. Its `robots.txt` allows general crawling but
+     reserves AI training, which could affect the win probability model.
+   - The report has no reception errors, blocked attacks, break points or team stats per set.
+     Look for them elsewhere on the site; otherwise store null, not 0. Attack efficiency needs
+     blocked attacks, so it would be blank for players. For teams, the opponent's blocks can
+     stand in: the report counts them separately from attack errors.
+   - "Positive" receptions exclude perfect ones, so add both for `reception_positive_pct`.
+3. Genie Agent, checked against questions with known answers
+4. Win probability model, compared with simple baselines

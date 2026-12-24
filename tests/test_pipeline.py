@@ -17,6 +17,7 @@ from fake_page import page
 from volley_collector import legavolley, store
 
 pytest.importorskip("pyspark", reason="run with: uv run --group spark pytest")
+import jdk4py  # noqa: E402
 import transforms as t  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
@@ -26,10 +27,8 @@ FILES = Path(__file__).parents[1] / "pipeline" / "transformations"
 
 @pytest.fixture(scope="session")
 def spark():
-    if "JAVA_HOME" not in os.environ:
-        import jdk4py
-
-        os.environ["JAVA_HOME"] = str(jdk4py.JAVA_HOME)
+    # Always the bundled Java 17: Spark 3.5 fails on the newer versions many computers have
+    os.environ["JAVA_HOME"] = str(jdk4py.JAVA_HOME)
     session = (
         SparkSession.builder.master("local[2]")
         .config("spark.ui.enabled", "false")

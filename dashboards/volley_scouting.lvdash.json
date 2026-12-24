@@ -8,7 +8,7 @@
         "  SELECT t.*, o.kills AS o_kills, o.attack_errors AS o_attack_errors, o.attack_blocked AS o_attack_blocked, o.attack_total AS o_attack_total\n",
         "  FROM team_match_summary t\n",
         "  JOIN team_match_summary o ON o.match_id = t.match_id AND o.team_id = t.opponent_id\n",
-        "  WHERE t.season = (SELECT max(season) FROM team_match_summary)\n",
+        "  WHERE (t.league, t.season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league)\n",
         "), totals AS (\n",
         "  SELECT league, season, team_id, max_by(team_name, match_date) AS team_name,\n",
         "    count(*) AS played, count_if(won) AS wins, count_if(NOT won) AS losses,\n",
@@ -20,7 +20,8 @@
         "    substring(array_join(transform(array_sort(collect_list(struct(match_date, match_id, won))), x -> if(x.won, 'W', 'L')), ' '), -9) AS last_five\n",
         "  FROM games GROUP BY league, season, team_id\n",
         ")\n",
-        "SELECT *, concat(wins, '-', losses) AS record, round(attack_efficiency - efficiency_allowed, 4) AS efficiency_margin,\n",
+        "SELECT *, CASE league WHEN 'ita_legavolley' THEN 'Italy: SuperLega' WHEN 'jpn_svleague' THEN 'Japan: SV.League' WHEN 'pol_plusliga' THEN 'Poland: TAURON Liga (sample)' ELSE league END AS league_name,\n",
+        "  concat(wins, '-', losses) AS record, round(attack_efficiency - efficiency_allowed, 4) AS efficiency_margin,\n",
         "  row_number() OVER (PARTITION BY league ORDER BY league_points DESC, wins DESC, set_ratio DESC) AS position\n",
         "FROM totals ORDER BY league, position\n"
       ]
@@ -29,31 +30,34 @@
       "name": "matches",
       "displayName": "Matches",
       "queryLines": [
-        "SELECT match_id, match_date, CASE WHEN home_sets > away_sets THEN 1 ELSE 0 END AS home_win,\n",
+        "SELECT CASE league WHEN 'ita_legavolley' THEN 'Italy: SuperLega' WHEN 'jpn_svleague' THEN 'Japan: SV.League' WHEN 'pol_plusliga' THEN 'Poland: TAURON Liga (sample)' ELSE league END AS league_name,\n",
+        "  match_id, match_date, CASE WHEN home_sets > away_sets THEN 1 ELSE 0 END AS home_win,\n",
         "  CASE WHEN home_sets + away_sets = 5 THEN 1 ELSE 0 END AS five_sets, home_sets + away_sets AS sets_played\n",
-        "FROM matches WHERE season = (SELECT max(season) FROM team_match_summary) ORDER BY match_date\n"
+        "FROM matches WHERE (league, season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league) ORDER BY match_date\n"
       ]
     },
     {
       "name": "players",
       "displayName": "Players",
       "queryLines": [
-        "SELECT player_id, player_name, team_name, matches, sets_played, points, points_per_set, kills, attack_total,\n",
+        "SELECT CASE league WHEN 'ita_legavolley' THEN 'Italy: SuperLega' WHEN 'jpn_svleague' THEN 'Japan: SV.League' WHEN 'pol_plusliga' THEN 'Poland: TAURON Liga (sample)' ELSE league END AS league_name,\n",
+        "  player_id, player_name, team_name, matches, sets_played, points, points_per_set, kills, attack_total,\n",
         "  kill_rate, attack_efficiency, round(attack_total / sets_played, 2) AS attacks_per_set,\n",
         "  aces, round(aces / sets_played, 2) AS aces_per_set, blocks, round(blocks / sets_played, 2) AS blocks_per_set,\n",
         "  reception_total, CASE WHEN reception_total >= 30 THEN reception_positive_rate END AS reception_positive_rate\n",
-        "FROM player_season_stats WHERE season = (SELECT max(season) FROM team_match_summary) ORDER BY points DESC, player_name\n"
+        "FROM player_season_stats WHERE (league, season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league) ORDER BY points DESC, player_name\n"
       ]
     },
     {
       "name": "leaders",
       "displayName": "League leaders",
       "queryLines": [
-        "SELECT concat(player_name, ' (', team_name, ')') AS player, points, aces, blocks,\n",
-        "  row_number() OVER (ORDER BY points DESC, sets_played) AS points_rank,\n",
-        "  row_number() OVER (ORDER BY aces DESC, sets_played) AS aces_rank,\n",
-        "  row_number() OVER (ORDER BY blocks DESC, sets_played) AS blocks_rank\n",
-        "FROM player_season_stats WHERE season = (SELECT max(season) FROM team_match_summary)\n"
+        "SELECT CASE league WHEN 'ita_legavolley' THEN 'Italy: SuperLega' WHEN 'jpn_svleague' THEN 'Japan: SV.League' WHEN 'pol_plusliga' THEN 'Poland: TAURON Liga (sample)' ELSE league END AS league_name,\n",
+        "  concat(player_name, ' (', team_name, ')') AS player, points, aces, blocks,\n",
+        "  row_number() OVER (PARTITION BY league ORDER BY points DESC, sets_played) AS points_rank,\n",
+        "  row_number() OVER (PARTITION BY league ORDER BY aces DESC, sets_played) AS aces_rank,\n",
+        "  row_number() OVER (PARTITION BY league ORDER BY blocks DESC, sets_played) AS blocks_rank\n",
+        "FROM player_season_stats WHERE (league, season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league)\n"
       ]
     },
     {
@@ -61,9 +65,9 @@
       "displayName": "Team skills",
       "queryLines": [
         "WITH sets AS (\n",
-        "  SELECT team_id, sum(sets_won + sets_lost) AS sets_played FROM team_match_summary WHERE season = (SELECT max(season) FROM team_match_summary) GROUP BY team_id\n",
+        "  SELECT league, team_id, sum(sets_won + sets_lost) AS sets_played FROM team_match_summary WHERE (league, season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league) GROUP BY league, team_id\n",
         "), skills AS (\n",
-        "  SELECT t.league, t.team_name, s.* FROM team_season_stats t JOIN sets USING (team_id)\n",
+        "  SELECT t.league, t.team_name, s.* FROM team_season_stats t JOIN sets USING (league, team_id)\n",
         "  LATERAL VIEW stack(7,\n",
         "    1, 'Attack efficiency', t.attack_efficiency, 1, true,\n",
         "    2, 'Attacks that score', t.kill_rate, 1, true,\n",
@@ -72,15 +76,16 @@
         "    5, 'Good receptions (approx.)', t.reception_positive_rate, 1, true,\n",
         "    6, 'Reception errors', t.reception_error_rate, -1, true,\n",
         "    7, 'Blocks per set', t.blocks / sets.sets_played, 1, false) s AS sort_order, skill, value, direction, is_share\n",
-        "  WHERE t.season = (SELECT max(season) FROM team_match_summary)\n",
+        "  WHERE (t.league, t.season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league)\n",
         "), ranked AS (\n",
         "  SELECT *, avg(value) OVER (PARTITION BY league, skill) AS average,\n",
         "    rank() OVER (PARTITION BY league, skill ORDER BY value * direction DESC) AS league_rank\n",
         "  FROM skills\n",
         ")\n",
-        "SELECT team_name, sort_order, skill, league_rank,\n",
-        "  if(is_share, format_string('%.1f%%', value * 100), format_string('%.2f', value)) AS team_value,\n",
-        "  if(is_share, format_string('%.1f%%', average * 100), format_string('%.2f', average)) AS league_average\n",
+        "SELECT CASE league WHEN 'ita_legavolley' THEN 'Italy: SuperLega' WHEN 'jpn_svleague' THEN 'Japan: SV.League' WHEN 'pol_plusliga' THEN 'Poland: TAURON Liga (sample)' ELSE league END AS league_name,\n",
+        "  team_name, sort_order, skill, if(value IS NULL, NULL, league_rank) AS league_rank,\n",
+        "  if(value IS NULL, 'not published', if(is_share, format_string('%.1f%%', value * 100), format_string('%.2f', value))) AS team_value,\n",
+        "  if(average IS NULL, NULL, if(is_share, format_string('%.1f%%', average * 100), format_string('%.2f', average))) AS league_average\n",
         "FROM ranked ORDER BY team_name, sort_order\n"
       ]
     },
@@ -88,12 +93,13 @@
       "name": "games",
       "displayName": "Team matches",
       "queryLines": [
-        "SELECT t.team_name, t.match_id, t.match_date, initcap(t.side) AS side, t.opponent, if(t.won, 'Won', 'Lost') AS result,\n",
+        "SELECT CASE t.league WHEN 'ita_legavolley' THEN 'Italy: SuperLega' WHEN 'jpn_svleague' THEN 'Japan: SV.League' WHEN 'pol_plusliga' THEN 'Poland: TAURON Liga (sample)' ELSE t.league END AS league_name,\n",
+        "  t.team_name, t.match_id, t.match_date, initcap(t.side) AS side, t.opponent, if(t.won, 'Won', 'Lost') AS result,\n",
         "  concat(t.sets_won, '-', t.sets_lost) AS sets, t.attack_efficiency, o.attack_efficiency AS opponent_efficiency,\n",
         "  t.aces, t.serve_errors, t.blocks, t.reception_positive_pct / 100 AS reception_positive\n",
         "FROM team_match_summary t\n",
         "JOIN team_match_summary o ON o.match_id = t.match_id AND o.team_id = t.opponent_id\n",
-        "WHERE t.season = (SELECT max(season) FROM team_match_summary) ORDER BY t.match_date DESC\n"
+        "WHERE (t.league, t.season) IN (SELECT league, max(season) FROM team_match_summary GROUP BY league) ORDER BY t.match_date DESC\n"
       ]
     }
   ],
@@ -111,7 +117,7 @@
               "lines": [
                 "## Who is winning, and why\n",
                 "\n",
-                "Italian SuperLega regular season. Attack efficiency is kills minus errors and blocked attacks, divided by all attacks."
+                "Pick a league with the filter at the top; it applies to every page. Attack efficiency is kills minus errors and blocked attacks, divided by all attacks."
               ]
             }
           },
@@ -577,7 +583,7 @@
             "name": "league-source",
             "multilineTextboxSpec": {
               "lines": [
-                "Source: public match reports of Lega Pallavolo Serie A. Personal, non-commercial project."
+                "Sources: public match reports of Lega Pallavolo Serie A, SV.League and TAURON Liga. Personal, non-commercial project."
               ]
             }
           },
@@ -603,7 +609,7 @@
               "lines": [
                 "## Player rankings\n",
                 "\n",
-                "The three charts cover the whole league. The filters change the scatter plot and the table."
+                "Rankings are within the chosen league; the Team and Sets filters change only the scatter plot and the table. The SV.League does not publish which player was blocked, so attack efficiency is blank for its players."
               ]
             }
           },
@@ -1181,7 +1187,7 @@
               "lines": [
                 "## Prepare for an opponent\n",
                 "\n",
-                "Pick a team to see its form, strengths and main players."
+                "Pick a team to see its form, strengths and main players. After changing the league, pick a team again."
               ]
             }
           },
@@ -1933,6 +1939,159 @@
             "y": 20,
             "width": 12,
             "height": 8
+          }
+        }
+      ]
+    },
+    {
+      "name": "filters",
+      "displayName": "Filters",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter-league",
+            "queries": [
+              {
+                "name": "filter-league_teams",
+                "query": {
+                  "datasetName": "teams",
+                  "fields": [
+                    {
+                      "name": "league_name",
+                      "expression": "`league_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "filter-league_matches",
+                "query": {
+                  "datasetName": "matches",
+                  "fields": [
+                    {
+                      "name": "league_name",
+                      "expression": "`league_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "filter-league_players",
+                "query": {
+                  "datasetName": "players",
+                  "fields": [
+                    {
+                      "name": "league_name",
+                      "expression": "`league_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "filter-league_leaders",
+                "query": {
+                  "datasetName": "leaders",
+                  "fields": [
+                    {
+                      "name": "league_name",
+                      "expression": "`league_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "filter-league_profile",
+                "query": {
+                  "datasetName": "profile",
+                  "fields": [
+                    {
+                      "name": "league_name",
+                      "expression": "`league_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "filter-league_games",
+                "query": {
+                  "datasetName": "games",
+                  "fields": [
+                    {
+                      "name": "league_name",
+                      "expression": "`league_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "league_name",
+                    "displayName": "League",
+                    "queryName": "filter-league_teams"
+                  },
+                  {
+                    "fieldName": "league_name",
+                    "displayName": "League",
+                    "queryName": "filter-league_matches"
+                  },
+                  {
+                    "fieldName": "league_name",
+                    "displayName": "League",
+                    "queryName": "filter-league_players"
+                  },
+                  {
+                    "fieldName": "league_name",
+                    "displayName": "League",
+                    "queryName": "filter-league_leaders"
+                  },
+                  {
+                    "fieldName": "league_name",
+                    "displayName": "League",
+                    "queryName": "filter-league_profile"
+                  },
+                  {
+                    "fieldName": "league_name",
+                    "displayName": "League",
+                    "queryName": "filter-league_games"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "League"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Italy: SuperLega"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
           }
         }
       ]

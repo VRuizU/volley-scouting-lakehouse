@@ -3,8 +3,9 @@
 Turns public volleyball match statistics into scouting tables on Databricks: who scores, how
 efficiently, and in what form each team comes into a match.
 
-**Status:** version 1, Italian SuperLega, plus a collector for the Polish men's league. The
-collectors and the table logic are tested locally, and the pipeline runs in a Databricks workspace.
+**Status:** version 1, Italian SuperLega and Japanese SV.League men, plus a collector for the Polish
+men's league that needs the league's permission before wider use. The collectors and the table logic
+are tested locally, and the pipeline runs in a Databricks workspace.
 
 ## How it works
 
@@ -24,8 +25,8 @@ flowchart LR
 | Silver | `match_history`, `matches`, `match_sets`, `team_match_stats`, `team_set_stats`, `player_match_stats`, `team_reconciliation` |
 | Gold | `player_season_stats`, `team_season_stats`, `team_match_summary` |
 
-The dashboard in `dashboards/` reads these tables. It has three pages: league standings and attack
-efficiency, player rankings, and a page to prepare for one opponent.
+The dashboard in `dashboards/` reads these tables. A league filter applies to its three
+pages: league standings and attack efficiency, player rankings, and a page to prepare for one opponent.
 
 ## Design decisions
 
@@ -60,6 +61,15 @@ Collect matches. `--rounds` counts from the start of the season; leave it out fo
 uv run volley-collect season --season 2026 --rounds 1 2 3
 ```
 
+The Japanese league takes the match week numbers shown on the website:
+
+```bash
+uv run volley-collect --league japan season --season 2026 --rounds 8
+```
+
+It does not publish reception errors, break points, team statistics per set, or which player was
+blocked. Those are null, so attack efficiency is available for its teams but not for its players.
+
 The Polish league (TAURON Liga, formerly PlusLiga) works the same way. Here `--rounds` takes the
 round numbers shown on the website:
 
@@ -69,6 +79,8 @@ uv run volley-collect --league poland season --season 2026 --rounds 11 13
 
 Its statistics come from PDF reports. A report can be a printed picture without text (one of the
 first nine was); such a match is listed as failed and left out.
+The [site's terms](https://www.tauronliga.pl/documents/id/1.html) forbid downloading a substantial part
+of its databases without written consent, so ask the league before collecting more than a sample.
 
 Log in and deploy. The dashboard uses the warehouse named "Serverless Starter Warehouse"; change
 `warehouse_id` in `databricks.yml` if yours has another name.
@@ -96,15 +108,6 @@ site refuses one. Check each website's terms before collecting from it.
 
 ## Next
 
-1. Japanese SV.League collector, reading the HTML match reports
-   ([example match](https://www.svleague.jp/en/match/detail/38053/),
-   [its report](https://www.svleague.jp/en/match/form/?id=38053&sheet=b))
-   - Before collecting: check the site's terms. Its `robots.txt` allows general crawling but
-     reserves AI training, which could affect the win probability model.
-   - The report has no reception errors, blocked attacks, break points or team stats per set.
-     Look for them elsewhere on the site; otherwise store null, not 0. Attack efficiency needs
-     blocked attacks, so it would be blank for players. For teams, the opponent's blocks can
-     stand in: the report counts them separately from attack errors.
-   - "Positive" receptions exclude perfect ones, so add both for `reception_positive_pct`.
-2. Genie Agent, checked against questions with known answers
-3. Win probability model, compared with simple baselines
+1. Genie Agent, checked against questions with known answers
+2. Win probability model, compared with simple baselines. The SV.League's `robots.txt` reserves AI
+   training, so decide first whether its matches can be used here

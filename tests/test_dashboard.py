@@ -54,3 +54,18 @@ def test_layout_has_no_gaps_or_overlaps():
             for y in range(p["y"], p["y"] + p["height"])
         ]
         assert len(cells) == len(set(cells)) == 12 * (max(y for _, y in cells) + 1), page["name"]
+
+
+def test_league_filter_covers_every_dataset():
+    pages = [p for p in DASHBOARD["pages"] if p["pageType"] == "PAGE_TYPE_GLOBAL_FILTERS"]
+    queries = pages[0]["layout"][0]["widget"]["queries"]
+    assert {q["query"]["datasetName"] for q in queries} == {
+        d["name"] for d in DASHBOARD["datasets"]
+    }
+
+
+def test_rankings_and_seasons_are_per_league():
+    for dataset in DASHBOARD["datasets"]:
+        sql = "".join(dataset["queryLines"])
+        assert "OVER (ORDER BY" not in sql, dataset["name"]
+        assert "max(season)" not in sql.replace("SELECT league, max(season)", ""), dataset["name"]

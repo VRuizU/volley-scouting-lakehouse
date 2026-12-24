@@ -58,7 +58,8 @@ def team_set_stats():
 @dp.expect_all(
     {
         "points add up": "points = aces + kills + blocks",
-        "attack outcomes fit attempts": "kills + attack_errors + attack_blocked <= attack_total",
+        "attack outcomes fit attempts": "kills + attack_errors + coalesce(attack_blocked, 0)"
+        " <= attack_total",
         "serve outcomes fit attempts": "aces + serve_errors <= serve_total",
     }
 )

@@ -174,3 +174,23 @@ def test_pipeline_files_define_working_tables_and_rules(spark, history, monkeypa
         json.loads(history.schema.json())["fields"][i]["name"] for i in range(len(history.columns))
     )
     assert {*flow["keys"], flow["sequence_by"], *flow["track_history_except_column_list"]} <= known
+
+
+def test_unpublished_counts_are_not_reported_as_differences(spark):
+    players = spark.createDataFrame(
+        [("m", "a", 5, None), ("m", "b", 5, None)],
+        "match_id string, team_id string, points int, x int",
+    )
+    teams = players.withColumn("points", F.when(F.col("team_id") == "a", 5).otherwise(6))
+    for c in t.COUNTERS:
+        players = players.withColumn(c, F.lit(None if c == "attack_blocked" else 1).cast("int"))
+        teams = teams.withColumn(c, F.lit(1))
+    for c in ("league", "season", "team_name"):
+        teams = teams.withColumn(c, F.lit("x"))
+    teams = teams.withColumn("match_date", F.lit("2026-11-08"))
+    missing = teams.where("team_id = 'a'").withColumn("team_id", F.lit("no players"))
+    rows = t.team_reconciliation(players, teams.unionByName(missing)).collect()
+    found = {r.team_id: r.differing_columns for r in rows}
+    assert found["a"] == []
+    assert found["b"] == ["points"]
+    assert set(found["no players"]) == {"points", *t.COUNTERS}

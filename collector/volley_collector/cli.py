@@ -8,13 +8,13 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import legavolley, plusliga
+from . import legavolley, plusliga, svleague
 from .html_tables import PageChanged
 from .store import Store
 
 USER_AGENT = "volley-scouting-lakehouse/0.1 (non-commercial research)"
 MIN_DELAY = 2.0
-LEAGUES = {"italy": legavolley, "poland": plusliga}
+LEAGUES = {"italy": legavolley, "poland": plusliga, "japan": svleague}
 
 
 class Blocked(RuntimeError):

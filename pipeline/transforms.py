@@ -69,13 +69,21 @@ def player_match_stats(history: DataFrame) -> DataFrame:
 
 
 def team_reconciliation(players: DataFrame, teams: DataFrame) -> DataFrame:
-    """Player sums next to the official team totals, to catch parsing and source errors."""
+    """Player sums next to the official team totals, to catch parsing and source errors.
+
+    A count that the league does not publish per player is not compared.
+    """
     checked = ["points", *COUNTERS]
     sums = players.groupBy("match_id", "team_id").agg(
         *[F.sum(c).alias(f"players_{c}") for c in checked]
     )
     joined = teams.join(sums, ["match_id", "team_id"], "left")
-    differs = [F.when(~F.col(c).eqNullSafe(F.col(f"players_{c}")), F.lit(c)) for c in checked]
+    has_players = F.col("players_points").isNotNull()
+    published = {c: ~has_players | F.col(f"players_{c}").isNotNull() for c in checked}
+    differs = [
+        F.when(published[c] & ~F.col(c).eqNullSafe(F.col(f"players_{c}")), F.lit(c))
+        for c in checked
+    ]
     return joined.select(
         *KEYS,
         "team_id",

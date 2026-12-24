@@ -1,8 +1,8 @@
 """The match document: the one format every league collector must produce.
 
 Databricks only ever reads this format, so a new league needs a new collector and
-no pipeline change. Counts are 0 when nothing happened. Percentages are null when
-there were no attempts.
+no pipeline change. Counts are 0 when nothing happened and null when the league does
+not publish them. Percentages are null when there were no attempts.
 """
 
 SCHEMA_VERSION = 1

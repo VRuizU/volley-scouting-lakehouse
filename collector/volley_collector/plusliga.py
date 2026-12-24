@@ -7,13 +7,13 @@ an id, so ids come from the team roster pages.
 import io
 import logging
 import re
-import unicodedata
 from datetime import UTC, datetime
 from html import unescape
 
 import pdfplumber
 
 from .html_tables import PageChanged, read_tables
+from .rosters import player_id
 
 logging.getLogger("pdfminer").setLevel(logging.ERROR)  # it warns about fonts in every report
 
@@ -73,14 +73,6 @@ def match_ids(calendar_html: str, rounds: list[int] | None = None) -> list[int]:
 # Rosters
 
 
-def _name_key(name: str) -> frozenset[str]:
-    """Name parts without order, case or accents: the report puts the last name first."""
-    plain = unicodedata.normalize("NFKD", name.lower().replace("ł", "l").replace("ø", "o"))
-    return frozenset(
-        re.findall(r"[a-z]+", "".join(c for c in plain if not unicodedata.combining(c)))
-    )
-
-
 def parse_roster(html: str) -> list[dict]:
     found = re.findall(
         r"/players/id/(\d+)/[^>]*>\s*<img[^>]*>\s*<h2>(\d*)</h2>.*?<h3[^>]*>(.*?)</h3>", html, re.S
@@ -91,17 +83,6 @@ def parse_roster(html: str) -> list[dict]:
         {"id": i, "number": int(n) if n else None, "name": unescape(name).strip()}
         for i, n, name in found
     ]
-
-
-def _player_id(name: str, number: int, team_id: str, roster: list[dict]) -> str:
-    key = _name_key(name)
-    for p in roster:
-        if _name_key(p["name"]) == key:
-            return p["id"]
-    for p in roster:  # nicknames, extra middle names and names cut short in the report
-        if p["number"] == number and _name_key(p["name"]) & key:
-            return p["id"]
-    return f"{team_id}-" + "-".join(sorted(key))  # not on the roster, but stable across matches
 
 
 # PDF report
@@ -326,7 +307,7 @@ def parse_match(html: str, pdf: bytes, rosters: dict[str, list[dict]], match: in
     ):
         players = [
             {
-                "player_id": _player_id(
+                "player_id": player_id(
                     p["player_name"], p["shirt_number"], team_id, rosters.get(team_id, [])
                 ),
                 **p,

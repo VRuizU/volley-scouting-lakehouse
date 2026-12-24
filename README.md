@@ -3,8 +3,8 @@
 Turns public volleyball match statistics into scouting tables on Databricks: who scores, how
 efficiently, and in what form each team comes into a match.
 
-**Status:** version 1, Italian SuperLega. The collector and the table logic are tested locally,
-and the pipeline runs in a Databricks workspace.
+**Status:** version 1, Italian SuperLega, plus a collector for the Polish men's league. The
+collectors and the table logic are tested locally, and the pipeline runs in a Databricks workspace.
 
 ## How it works
 
@@ -60,6 +60,16 @@ Collect matches. `--rounds` counts from the start of the season; leave it out fo
 uv run volley-collect season --season 2026 --rounds 1 2 3
 ```
 
+The Polish league (TAURON Liga, formerly PlusLiga) works the same way. Here `--rounds` takes the
+round numbers shown on the website:
+
+```bash
+uv run volley-collect --league poland season --season 2026 --rounds 11 13
+```
+
+Its statistics come from PDF reports. A report can be a printed picture without text (one of the
+first nine was); such a match is listed as failed and left out.
+
 Log in and deploy. The dashboard uses the warehouse named "Serverless Starter Warehouse"; change
 `warehouse_id` in `databricks.yml` if yours has another name.
 
@@ -86,8 +96,7 @@ site refuses one. Check each website's terms before collecting from it.
 
 ## Next
 
-1. Polish league collector, reading the PDF match reports
-2. Japanese SV.League collector, reading the HTML match reports
+1. Japanese SV.League collector, reading the HTML match reports
    ([example match](https://www.svleague.jp/en/match/detail/38053/),
    [its report](https://www.svleague.jp/en/match/form/?id=38053&sheet=b))
    - Before collecting: check the site's terms. Its `robots.txt` allows general crawling but
@@ -97,5 +106,5 @@ site refuses one. Check each website's terms before collecting from it.
      blocked attacks, so it would be blank for players. For teams, the opponent's blocks can
      stand in: the report counts them separately from attack errors.
    - "Positive" receptions exclude perfect ones, so add both for `reception_positive_pct`.
-3. Genie Agent, checked against questions with known answers
-4. Win probability model, compared with simple baselines
+2. Genie Agent, checked against questions with known answers
+3. Win probability model, compared with simple baselines

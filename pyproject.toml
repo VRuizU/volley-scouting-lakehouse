@@ -3,13 +3,19 @@ name = "volley-scouting-lakehouse"
 version = "0.1.0"
 description = "Volleyball scouting lakehouse on Databricks: league collectors, declarative pipeline and quality checks"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "pdfplumber>=0.11.11",
+]
 
 [project.scripts]
 volley-collect = "volley_collector.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = [
+    "fpdf2>=2.9.0",
+    "pytest>=8",
+    "ruff>=0.6",
+]
 # Local Spark for the transformation tests. jdk4py bundles a Java 17 runtime, which lacks a
 # module that Spark 4 requires, so this stays on 3.5. The pipeline itself uses Databricks' version.
 spark = ["pyspark==3.5.7", "jdk4py>=17,<18", "setuptools<81"]
@@ -32,4 +38,4 @@ line-length = 100
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/fake_page.py" = ["E501"] # long HTML snippets
+"tests/fake_*.py" = ["E501"] # long HTML snippets

@@ -19,8 +19,10 @@ class Store:
         self.raw = root / "raw"
         self.landing = root / "landing"
 
-    def save_raw(self, league: str, match: int, page: bytes, fetched_at: datetime) -> Path:
-        path = self.raw / league / f"{match}_{fetched_at:%Y%m%dT%H%M%SZ}.html"
+    def save_raw(
+        self, league: str, match: int | str, page: bytes, fetched_at: datetime, kind: str = "html"
+    ) -> Path:
+        path = self.raw / league / f"{match}_{fetched_at:%Y%m%dT%H%M%SZ}.{kind}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(page)
         return path

@@ -5,6 +5,10 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 
+class PageChanged(ValueError):
+    """The page no longer looks the way its parser expects."""
+
+
 @dataclass
 class Cell:
     parts: list[str] = field(default_factory=list)

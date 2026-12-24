@@ -8,11 +8,13 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import legavolley
+from . import legavolley, plusliga
+from .html_tables import PageChanged
 from .store import Store
 
 USER_AGENT = "volley-scouting-lakehouse/0.1 (non-commercial research)"
 MIN_DELAY = 2.0
+LEAGUES = {"italy": legavolley, "poland": plusliga}
 
 
 class Blocked(RuntimeError):
@@ -23,6 +25,7 @@ class Fetcher:
     def __init__(self, delay: float, attempts: int = 3):
         self.delay = max(delay, MIN_DELAY)
         self.attempts = attempts
+        self.seen: set[str] = set()  # pages that are needed only once per run
         self._last = 0.0
 
     def get(self, url: str) -> bytes:
@@ -46,36 +49,19 @@ class Fetcher:
         raise AssertionError("unreachable")
 
 
-def collect_match(match: int, fetcher: Fetcher, store: Store) -> str:
-    page = fetcher.get(legavolley.match_url(match))
-    now = datetime.now(UTC)
-    store.save_raw(legavolley.LEAGUE, match, page, now)
-    document = legavolley.parse_match(page.decode(legavolley.ENCODING, "replace"), match)
+def collect_match(source, match: int, fetcher: Fetcher, store: Store) -> str:
+    document, fetched_at = source.collect(match, fetcher, store)
     if document is None:
         return "no statistics yet"
-    return "saved" if store.save_document(document, now) else "unchanged"
+    return "saved" if store.save_document(document, fetched_at) else "unchanged"
 
 
-def season_matches(args, fetcher: Fetcher) -> list[int]:
-    first = fetcher.get(legavolley.calendar_url(args.season, args.competition)).decode()
-    rounds = legavolley.round_ids(first)
-    if not rounds:
-        raise legavolley.PageChanged("no rounds found in the calendar")
-    if args.rounds:
-        rounds = [rounds[n - 1] for n in args.rounds if 0 < n <= len(rounds)]
-    matches: list[int] = []
-    for round_id in rounds:
-        url = legavolley.calendar_url(args.season, args.competition, round_id)
-        matches += legavolley.match_ids(fetcher.get(url).decode())
-    return list(dict.fromkeys(matches))
-
-
-def run(matches: list[int], fetcher: Fetcher, store: Store) -> int:
+def run(source, matches: list[int], fetcher: Fetcher, store: Store) -> int:
     failed = 0
     for i, match in enumerate(matches, 1):
         try:
-            result = collect_match(match, fetcher, store)
-        except (legavolley.PageChanged, urllib.error.URLError, TimeoutError) as error:
+            result = collect_match(source, match, fetcher, store)
+        except (PageChanged, urllib.error.URLError, TimeoutError) as error:
             failed += 1
             result = f"FAILED: {error}"
         print(f"[{i}/{len(matches)}] match {match}: {result}", flush=True)
@@ -86,18 +72,18 @@ def run(matches: list[int], fetcher: Fetcher, store: Store) -> int:
 def reparse(store: Store) -> int:
     """Rebuilds documents from the saved raw pages, for example after fixing the parser."""
     saved = failed = 0
-    for path in sorted((store.raw / legavolley.LEAGUE).glob("*.html")):
-        match, stamp = path.stem.split("_")
-        try:
-            page = path.read_bytes().decode(legavolley.ENCODING, "replace")
-            document = legavolley.parse_match(page, int(match))
-        except legavolley.PageChanged as error:
-            failed += 1
-            print(f"{path.name}: FAILED: {error}")
-            continue
-        fetched = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
-        if document and store.save_document(document, fetched):
-            saved += 1
+    for source in LEAGUES.values():
+        for path in sorted((store.raw / source.LEAGUE).glob("*.html")):
+            match, stamp = path.stem.split("_")
+            try:
+                document = source.parse_raw(path, int(match), store)
+            except PageChanged as error:
+                failed += 1
+                print(f"{path.name}: FAILED: {error}")
+                continue
+            fetched = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+            if document and store.save_document(document, fetched):
+                saved += 1
     print(f"done: {saved} new documents, {failed} failed")
     return 1 if failed else 0
 
@@ -106,23 +92,30 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="volley-collect", description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data"), help="output folder")
     parser.add_argument("--delay", type=float, default=3.0, help="seconds between requests (min 2)")
+    parser.add_argument("--league", choices=LEAGUES, default="italy")
     commands = parser.add_subparsers(dest="command", required=True)
     season = commands.add_parser("season", help="collect a season, or some of its rounds")
     season.add_argument("--season", type=int, required=True, help="first year, 2026 for 2026/2027")
-    season.add_argument("--competition", type=int, default=999, help="999 is the SuperLega season")
+    season.add_argument("--competition", type=int, help="Italy only; default is the SuperLega")
     season.add_argument("--rounds", type=int, nargs="+", help="round positions, starting at 1")
     match = commands.add_parser("match", help="collect single matches by id")
     match.add_argument("ids", type=int, nargs="+")
     commands.add_parser("reparse", help="rebuild documents from saved raw pages")
     args = parser.parse_args(argv)
 
+    if args.command == "season" and args.competition and args.league != "italy":
+        parser.error("--competition only works with --league italy")
     store = Store(args.data)
     if args.command == "reparse":
         return reparse(store)
-    fetcher = Fetcher(args.delay)
+    source, fetcher = LEAGUES[args.league], Fetcher(args.delay)
     try:
-        matches = args.ids if args.command == "match" else season_matches(args, fetcher)
-        return run(matches, fetcher, store)
+        if args.command == "match":
+            matches = args.ids
+        else:
+            extra = {"competition": args.competition} if args.competition else {}
+            matches = source.season_matches(fetcher, args.season, args.rounds, **extra)
+        return run(source, matches, fetcher, store)
     except Blocked as error:
         print(error, file=sys.stderr)
         return 2

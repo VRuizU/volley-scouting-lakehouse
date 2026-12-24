@@ -1,9 +1,9 @@
 """Lega Pallavolo Serie A (Italy): finds matches and turns a match page into a match document."""
 
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 
-from .html_tables import Cell, read_tables
+from .html_tables import Cell, PageChanged, read_tables
 
 LEAGUE = "ita_legavolley"
 CALENDAR = (
@@ -12,13 +12,11 @@ CALENDAR = (
 MATCH_PAGE = "https://ww2.legavolley.it/TabellinoGara_i.asp?IdGara={match}"
 ENCODING = "cp1252"  # the page declares ISO-8859-1
 
+SUPERLEGA = 999  # competition number of the regular season
+
 PLAYER_CELLS = 24
 TOTAL_CELLS = 17
 SET_CELLS = 18
-
-
-class PageChanged(ValueError):
-    """The page no longer looks the way this parser expects."""
 
 
 def calendar_url(season: int, competition: int, round_id: int | None = None) -> str:
@@ -215,3 +213,28 @@ def parse_match(html: str, match: int) -> dict | None:
             _team(team_tables[1], "away", _id(header[2][0], "Squadra")),
         ],
     }
+
+
+def season_matches(
+    fetcher, season: int, rounds: list[int] | None, competition: int = SUPERLEGA
+) -> list[int]:
+    found = round_ids(fetcher.get(calendar_url(season, competition)).decode())
+    if not found:
+        raise PageChanged("no rounds found in the calendar")
+    if rounds:
+        found = [found[n - 1] for n in rounds if 0 < n <= len(found)]
+    matches: list[int] = []
+    for round_id in found:
+        matches += match_ids(fetcher.get(calendar_url(season, competition, round_id)).decode())
+    return list(dict.fromkeys(matches))
+
+
+def collect(match: int, fetcher, store) -> tuple[dict | None, datetime]:
+    page = fetcher.get(match_url(match))
+    now = datetime.now(UTC)
+    store.save_raw(LEAGUE, match, page, now)
+    return parse_match(page.decode(ENCODING, "replace"), match), now
+
+
+def parse_raw(path, match: int, store) -> dict | None:
+    return parse_match(path.read_bytes().decode(ENCODING, "replace"), match)

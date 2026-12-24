@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    volley:
+      name: volley_scouting
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.volley_schema.name}
+      serverless: true
+      channel: CURRENT
+      continuous: false
+      root_path: ../pipeline
+      libraries:
+        - glob:
+            include: ../pipeline/transformations/**
+      configuration:
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.volley_schema.name}/${resources.volumes.landing.name}/matches

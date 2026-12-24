@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.databricks/
+# Collected league data stays private: publish code, not their data
+data/

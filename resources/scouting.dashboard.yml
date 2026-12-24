@@ -1,0 +1,8 @@
+resources:
+  dashboards:
+    scouting:
+      display_name: Volleyball scouting
+      file_path: ../dashboards/volley_scouting.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.volley_schema.name}

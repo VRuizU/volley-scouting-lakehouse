@@ -1,0 +1,13 @@
+resources:
+  schemas:
+    volley_schema:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: Volleyball scouting tables and collected match documents
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.volley_schema.name}
+      name: landing
+      volume_type: MANAGED
+      comment: Match documents uploaded by the collectors

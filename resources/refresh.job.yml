@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    refresh:
+      name: volley_scouting_refresh
+      # STANDARD: a daily batch with no deadline, so lower cost beats a faster start
+      performance_target: STANDARD
+      schedule:
+        # Lega Volley finalizes statistics at 19:00 on the day after the last match
+        quartz_cron_expression: "0 0 21 * * ?"
+        timezone_id: Europe/Rome
+      tags:
+        aidevkit_project: ai-dev-kit
+      tasks:
+        - task_key: refresh_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.volley.id}

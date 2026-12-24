@@ -1,0 +1,26 @@
+bundle:
+  name: volley_scouting
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog. Free Edition workspaces come with "workspace".
+    default: workspace
+  schema:
+    description: Schema for all tables. Development mode adds a prefix with your name.
+    default: volley_scouting
+  warehouse_id:
+    description: SQL warehouse that runs the dashboard queries
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    default: true
+    mode: development
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

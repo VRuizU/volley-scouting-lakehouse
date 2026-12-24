@@ -609,7 +609,7 @@
               "lines": [
                 "## Player rankings\n",
                 "\n",
-                "Rankings are within the chosen league; the Team and Sets filters change only the scatter plot and the table. The SV.League does not publish which player was blocked, so attack efficiency is blank for its players."
+                "Rankings are within the chosen league; the Team and Sets filters change only the scatter plot and the table. The SV.League does not publish which player was blocked, so attack efficiency in the table is blank for its players."
               ]
             }
           },
@@ -918,8 +918,8 @@
                       "expression": "`attacks_per_set`"
                     },
                     {
-                      "name": "attack_efficiency",
-                      "expression": "`attack_efficiency`"
+                      "name": "kill_rate",
+                      "expression": "`kill_rate`"
                     },
                     {
                       "name": "player_name",
@@ -951,8 +951,8 @@
                   }
                 },
                 "y": {
-                  "fieldName": "attack_efficiency",
-                  "displayName": "Attack efficiency",
+                  "fieldName": "kill_rate",
+                  "displayName": "Kill rate",
                   "format": {
                     "type": "number-percent",
                     "decimalPlaces": {
@@ -977,9 +977,9 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Attack workload and efficiency",
+                "title": "Attack workload and kill rate",
                 "showDescription": true,
-                "description": "Players with at least 50 attacks. Top right: many attacks, used well. Hover for names."
+                "description": "Players with at least 50 attacks. Kill rate is the share of attacks that score. Top right: many attacks, used well. Hover for names."
               }
             }
           },
